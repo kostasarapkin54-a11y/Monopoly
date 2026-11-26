@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>Монополия — Веб-версия</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131b2e;
+      --card-2: #19243d;
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #eef3ff;
+      --muted: #9fb0d4;
+      --accent: #38bdf8;
+      --accent-2: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --board-bg: #cfe3be;
+      --cell-bg: #e7f2dc;
+      --cell-border: #2c4227;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+      touch-action: manipulation;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      touch-action: manipulation;
+    }
+
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-weight: 600;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+      position: relative;
+      z-index: 2;
+    }
+
+    button:hover:not(:disabled) {
+      background: #223152;
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    button.primary {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    button.success {
+      background: linear-gradient(135deg, #16a34a, #15803d);
+      border-color: transparent;
+      color: #fff;
+    }
+
+    button.active-choice {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+    }
+
+    .app-shell {
+      max-width: 1380px;
+      margin: 0 auto;
+      padding: 14px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 16px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      letter-spacing: 0.2px;
+    }
+
+    .badge {
+      font-size: 0.78rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      font-weight: 600;
+    }
+
+    .lobby-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      display: grid;
+      gap: 18px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .lobby-section-title {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .choice-btn {
+      text-align: left;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 12px 14px;
+    }
+
+    .choice-btn small {
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 0.8rem;
+    }
+
+    .row-inline {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    input[type="text"], input[type="number"] {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      min-width: 150px;
+    }
+
+    .players-setup-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 10px;
+    }
+
+    .player-setup-item {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .game-layout {
+      display: none;
+      grid-template-columns: minmax(320px, 1.35fr) minmax(300px, 0.95fr);
+      gap: 14px;
+      align-items: start;
+    }
+
+    .game-layout.active {
+      display: grid;
+    }
+
+    @media (max-width: 980px) {
+      .game-layout.active {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Поле 11x11 по периметру = 40 клеток */
+    .board-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px;
+    }
+
+    .board {
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      max-width: 720px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.35fr repeat(9, 1fr) 1.35fr;
+      grid-template-rows: 1.35fr repeat(9, 1fr) 1.35fr;
+      background: var(--board-bg);
+      border: 3px solid var(--cell-border);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      color: #162313;
+    }
+
+    .board-center {
+      grid-column: 2 / 11;
+      grid-row: 2 / 11;
+      background: linear-gradient(160deg, #dcebc9 0%, #c6deb0 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      text-align: center;
+      border: 1px solid rgba(44, 66, 39, 0.25);
+      gap: 10px;
+    }
+
+    .board-center h2 {
+      margin: 0;
+      font-size: clamp(1.1rem, 2.5vw, 1.8rem);
+      color: #1b3317;
+      letter-spacing: 1px;
+    }
+
+    .board-center p {
+      margin: 0;
+      font-size: 0.85rem;
+      color: #2f4d28;
+      max-width: 340px;
+    }
+
+    .cell {
+      background: var(--cell-bg);
+      border: 1px solid var(--cell-border);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2px;
+      font-size: clamp(0.45rem, 0.85vw, 0.72rem);
+      line-height: 1.1;
+      overflow: hidden;
+    }
+
+    .cell.corner {
+      background: #d7e9c4;
+      font-weight: 700;
+      text-align: center;
+      justify-content: center;
+      align-items: center;
+      padding: 4px;
+    }
+
+    .color-bar {
+      height: 18%;
+      min-height: 6px;
+      width: 100%;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.25);
+    }
+
+    .cell-name {
+      font-weight: 600;
+      text-align: center;
+      word-break: break-word;
+    }
+
+    .cell-price {
+      text-align: center;
+      font-weight: 700;
+      opacity: 0.85;
+    }
+
+    .houses-row {
+      display: flex;
+      justify-content: center;
+      gap: 1px;
+      min-height: 5px;
+    }
+
+    .house-pip {
+      width: 5px;
+      height: 5px;
+      border-radius: 1px;
+      background: #15803d;
+      border: 1px solid #052e16;
+    }
+
+    .house-pip.hotel {
+      background: #dc2626;
+      border-color: #450a0a;
+      width: 7px;
+    }
+
+    .owner-dot {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      border: 1px solid #fff;
+    }
+
+    .tokens-layer {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px;
+      justify-content: center;
+      align-items: center;
+      z-index: 3;
+    }
+
+    .token {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 8px;
+      font-weight: 800;
+      color: #fff;
+      transition: transform 0.16s ease;
+    }
+
+    .token.stepping {
+      animation: tokenHop 0.22s ease;
+    }
+
+    @keyframes tokenHop {
+      0% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-7px) scale(1.18); }
+      100% { transform: translateY(0) scale(1); }
+    }
+
+    /* Кубики и анимация прокрутки */
+    .dice-stage {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      perspective: 400px;
+    }
+
+    .die {
+      width: 54px;
+      height: 54px;
+      background: #fff;
+      color: #0f172a;
+      border-radius: 12px;
+      border: 2px solid #cbd5e1;
+      box-shadow: 0 6px 14px rgba(0, 0, 0, 0.25);
+      display: grid;
+      place-items: center;
+      font-size: 1.45rem;
+      font-weight: 800;
+      user-select: none;
+    }
+
+    .die.rolling {
+      animation: dieSpin 0.45s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+      border-color: #0284c7;
+    }
+
+    @keyframes dieSpin {
+      0% { transform: translateY(0) rotate(0deg) scale(1); }
+      25% { transform: translateY(-10px) rotate(95deg) scale(1.08); }
+      50% { transform: translateY(2px) rotate(185deg) scale(0.96); }
+      75% { transform: translateY(-8px) rotate(275deg) scale(1.06); }
+      100% { transform: translateY(0) rotate(360deg) scale(1); }
+    }
+
+    .side-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+    }
+
+    .panel-card h3 {
+      margin: 0 0 10px 0;
+      font-size: 1rem;
+    }
+
+    .players-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .player-card {
+      background: var(--card-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .player-card.active-turn {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 1px var(--accent);
+      background: #1c2c4a;
+    }
+
+    .player-card.bankrupt {
+      opacity: 0.45;
+      text-decoration: line-through;
+    }
+
+    .money {
+      font-weight: 800;
+      color: #4ade80;
+      font-size: 1rem;
+    }
+
+    .log-box {
+      max-height: 220px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.85rem;
+    }
+
+    .log-entry {
+      padding: 6px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.04);
+      border-left: 3px solid var(--accent);
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      max-width: 440px;
+      width: 100%;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .card-banner {
+      background: rgba(245, 158, 11, 0.14);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      border-radius: 12px;
+      padding: 12px;
+      margin: 10px 0 14px;
+      font-size: 0.95rem;
+    }
+
+    .prop-mini-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 6px;
+    }
+
+    .prop-chip {
+      font-size: 0.72rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="topbar">
+      <div class="brand">
+        <span style="font-size:1.4rem;">🎲</span>
+        <h1>Монополия</h1>
+        <span id="statusBadge" class="badge">Лобби</span>
+      </div>
+      <div class="row-inline">
+        <button id="btnBackToLobby" type="button" style="display:none;">В лобби</button>
+        <button id="btnRulesModal" type="button">Правила</button>
+      </div>
+    </div>
+
+    <!-- ЛОББИ -->
+    <section id="lobbyScreen" class="lobby-card">
+      <div>
+        <div class="lobby-section-title">1. Режим правил</div>
+        <div class="grid-2" id="modeGroup">
+          <button type="button" class="choice-btn active-choice" data-mode="classic">
+            <span>🏛️ Классика</span>
+            <small>Строительство домов — при владении всей улицей; до броска кубика не более 1 дома на клетку за ход.</small>
+          </button>
+          <button type="button" class="choice-btn" data-mode="mod">
+            <span>⚡ Модовый</span>
+            <small>Свободная застройка любой купленной улицы; до броска кубика — не более 1 дома на клетку за ход.</small>
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="lobby-section-title">2. Как играть</div>
+        <div class="grid-3" id="connectGroup">
+          <button type="button" class="choice-btn active-choice" data-connect="local">
+            <span>📱 На 1 экране</span>
+            <small>Передавайте устройство по очереди (Pass &amp; Play).</small>
+          </button>
+          <button type="button" class="choice-btn" data-connect="host">
+            <span>📡 Создать (Хост)</span>
+            <small>Создать комнату по коду и подключить друзей по сети.</small>
+          </button>
+          <button type="button" class="choice-btn" data-connect="join">
+            <span>🔗 Войти по коду</span>
+            <small>Подключиться к комнате хоста по коду.</small>
+          </button>
+        </div>
+
+        <div id="netControls" class="row-inline" style="margin-top:12px; display:none;">
+          <span id="roomCodeDisplay" class="badge" style="display:none;"></span>
+          <input id="joinCodeInput" type="text" placeholder="Введите код комнаты" style="display:none;" />
+          <button id="btnConnectNet" type="button" class="primary" style="display:none;">Подключиться</button>
+          <span id="netStatusText" style="font-size:0.88rem; color:var(--muted);"></span>
+        </div>
+      </div>
+
+      <div>
+        <div class="lobby-section-title">3. Базовый стартовый капитал (2-й игрок +$50, 3-й +$100 и т.д.)</div>
+        <div class="row-inline" id="startMoneyGroup">
+          <button type="button" class="active-choice" data-money="1000">$1000</button>
+          <button type="button" data-money="1500">$1500</button>
+          <button type="button" data-money="2000">$2000</button>
+          <label class="row-inline" style="gap:6px; font-size:0.88rem; color:var(--muted);">
+            Свой:
+            <input id="customStartMoney" type="number" min="100" step="50" value="1000" style="width:110px;" />
+          </label>
+        </div>
+      </div>
+
+      <div>
+        <div class="lobby-section-title">4. Игроки (2–4)</div>
+        <div class="row-inline" style="margin-bottom:10px;">
+          <button id="btnAddPlayer" type="button">+ Добавить игрока</button>
+          <button id="btnRemovePlayer" type="button">− Убрать игрока</button>
+          <span id="playerCountHint" style="font-size:0.85rem; color:var(--muted);"></span>
+        </div>
+        <div id="playersSetupList" class="players-setup-list"></div>
+      </div>
+
+      <div class="row-inline" style="justify-content:flex-end;">
+        <button id="btnStartGame" type="button" class="success" style="padding:12px 22px; font-size:1rem;">
+          Начать игру
+        </button>
+      </div>
+    </section>
+
+    <!-- ИГРОВОЙ ЭКРАН -->
+    <main id="gameScreen" class="game-layout">
+      <div class="board-wrap">
+        <div id="board" class="board">
+          <div class="board-center">
+            <h2>МОНОПОЛИЯ</h2>
+            <p id="centerTurnInfo">Ожидание хода...</p>
+            <div class="dice-stage">
+              <div id="die1" class="die">1</div>
+              <div id="die2" class="die">1</div>
+            </div>
+            <div class="row-inline" style="justify-content:center;">
+              <button id="btnRoll" type="button" class="primary">Бросить кубики</button>
+              <button id="btnEndTurn" type="button" disabled>Завершить ход</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side-panel">
+        <div class="panel-card">
+          <h3>Игроки</h3>
+          <div id="playersList" class="players-list"></div>
+        </div>
+
+        <div class="panel-card" id="currentCellCard">
+          <h3>Текущая клетка и действия</h3>
+          <div id="cellActionBox" style="font-size:0.9rem; color:var(--muted);">
+            Бросьте кубики, чтобы сделать ход.
+          </div>
+        </div>
+
+        <div class="panel-card">
+          <h3>Журнал событий</h3>
+          <div id="logBox" class="log-box"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- МОДАЛЬНОЕ ОКНО -->
+  <div id="modalBackdrop" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <h3 id="modalTitle" style="margin:0 0 8px 0;">Сообщение</h3>
+      <div id="modalBody" style="font-size:0.92rem; line-height:1.45;"></div>
+      <div id="modalActions" class="row-inline" style="justify-content:flex-end; margin-top:16px;"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const COLORS = ["#ef4444", "#3b82f6", "#eab308", "#a855f7"];
+      const AVATARS = ["🦊", "🦁", "🐻", "🐺"];
+
+      const GROUPS = {
+        brown: { name: "Коричневая", color: "#8b4513", houseCost: 50 },
+        lightBlue: { name: "Голубая", color: "#38bdf8", houseCost: 50 },
+        pink: { name: "Розовая", color: "#ec4899", houseCost: 100 },
+        orange: { name: "Оранжевая", color: "#f97316", houseCost: 100 },
+        red: { name: "Красная", color: "#ef4444", houseCost: 150 },
+        yellow: { name: "Жёлтая", color: "#eab308", houseCost: 150 },
+        green: { name: "Зелёная", color: "#22c55e", houseCost: 200 },
+        darkBlue: { name: "Синяя", color: "#2563eb", houseCost: 200 },
+        railroad: { name: "Вокзалы", color: "#475569", houseCost: 0 },
+        utility: { name: "Коммунальные", color: "#0d9488", houseCost: 0 }
+      };
+
+      // 40 клеток поля
+      const CELLS = [
+        { idx: 0, name: "СТАРТ", type: "go" },
+        { idx: 1, name: "Житная ул.", type: "prop", group: "brown", price: 60, rent: [2, 10, 30, 90, 160, 250] },
+        { idx: 2, name: "Общественная казна", type: "chest" },
+        { idx: 3, name: "Нагатинская ул.", type: "prop", group: "brown", price: 60, rent: [4, 20, 60, 180, 320, 450] },
+        { idx: 4, name: "Подоходный налог", type: "tax", amount: 200 },
+        { idx: 5, name: "Рижский вокзал", type: "prop", group: "railroad", price: 200, rent: [25, 50, 100, 200] },
+        { idx: 6, name: "Варшавское ш.", type: "prop", group: "lightBlue", price: 100, rent: [6, 30, 90, 270, 400, 550] },
+        { idx: 7, name: "Шанс", type: "chance" },
+        { idx: 8, name: "Орджоникидзе ул.", type: "prop", group: "lightBlue", price: 100, rent: [6, 30, 90, 270, 400, 550] },
+        { idx: 9, name: "Вавилова ул.", type: "prop", group: "lightBlue", price: 120, rent: [8, 40, 100, 300, 450, 600] },
+        { idx: 10, name: "Тюрьма / Посещение", type: "jail" },
+        { idx: 11, name: "Полянка", type: "prop", group: "pink", price: 140, rent: [10, 50, 150, 450, 625, 750] },
+        { idx: 12, name: "Электростанция", type: "prop", group: "utility", price: 150 },
+        { idx: 13, name: "Сретенка", type: "prop", group: "pink", price: 140, rent: [10, 50, 150, 450, 625, 750] },
+        { idx: 14, name: "Рождественка", type: "prop", group: "pink", price: 160, rent: [12, 60, 180, 500, 700, 900] },
+        { idx: 15, name: "Курский вокзал", type: "prop", group: "railroad", price: 200, rent: [
